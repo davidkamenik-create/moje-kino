@@ -30,7 +30,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 ADDON_ID = "skin.mojekino"
 NAME = "Moje kino"
 GUI_VERSION = "5.17.0"   # Kodi 21 Omega
@@ -359,6 +359,7 @@ def includes_xml():
 		</definition>
 	</include>
 	<include name="MKNavButton">
+		<param name="onclick2">noop</param>
 		<definition>
 			<control type="button" id="$PARAM[id]">
 				<width>auto</width><height>60</height>
@@ -371,6 +372,7 @@ def includes_xml():
 				<texturenofocus />
 				<label>$PARAM[label]</label>
 				<onclick>$PARAM[onclick]</onclick>
+				<onclick>$PARAM[onclick2]</onclick>
 			</control>
 		</definition>
 	</include>
@@ -411,7 +413,7 @@ def includes_xml():
 	</include>
 	<include name="MKSettingsHeader">
 		<definition>
-			<control type="label">
+			<control type="label" id="$PARAM[id]">
 				<width>1100</width><height>80</height>
 				<font>font32_title</font>
 				<aligny>bottom</aligny>
@@ -438,7 +440,7 @@ def home_xml():
     for n, lid in enumerate(ids, 1):
         t = f"Skin.String(mk.row{n}.type)"
         tab = "Window(home).Property(mk.tab)"
-        vis = (f"!String.IsEmpty(Skin.String(mk.row{n}.path)) + [String.IsEmpty({tab}) | String.IsEqual({t},mixed)"
+        vis = (f"!String.IsEmpty(Skin.String(mk.row{n}.path)) + [String.IsEmpty({tab})"
                f" | [String.IsEqual({tab},movie) + String.IsEqual({t},movie)]"
                f" | [String.IsEqual({tab},series) + String.IsEqual({t},series)]]")
         up = lid - 1 if n > 1 else 9000
@@ -453,6 +455,7 @@ def home_xml():
 					<param name="id" value="{nid}"/>
 					<param name="label" value="$VAR[MKNav{nid}]"/>
 					<param name="onclick" value="{esc(click)}"/>
+					<param name="onclick2" value="{'SetFocus(5000)' if nid in (9001, 9002, 9003) else 'noop'}"/>
 				</include>"""
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <window>
@@ -479,13 +482,13 @@ def home_xml():
 				<left>90</left><top>330</top><width>1500</width><height>60</height>
 				<font>font45_title</font>
 				<textcolor>FFFFFFFF</textcolor>
-				<label>Vítej v Mém kině</label>
+				<label>$VAR[MKEmptyTitle]</label>
 			</control>
 			<control type="textbox">
 				<left>90</left><top>410</top><width>1200</width><height>200</height>
 				<font>font27</font>
 				<textcolor>FFB3B3B3</textcolor>
-				<label>Zatím tu nejsou žádné řady. Otevři nahoře [B]Nastavení[/B] a přidej řady z doplňků (např. Nokturno). Pokud máš otevřenou záložku Filmy nebo Seriály, přepni na Domů.</label>
+				<label>Zatím tu nejsou žádné řady. Otevři nahoře [B]Nastavení[/B] a přidej řady z doplňků (např. Nokturno). Typ řady (Filmy, Seriály) určuje, ve které záložce se ukáže.</label>
 			</control>
 		</control>
 		<include>MKTopBar</include>
@@ -564,7 +567,7 @@ def search_xml():
 
 def settings_xml():
     items = ""
-    items += '\n\t\t\t\t<include content="MKSettingsHeader"><param name="label" value="Řady na hlavní stránce"/></include>'
+    items += '\n\t\t\t\t<include content="MKSettingsHeader"><param name="id" value="191"/><param name="label" value="Řady na hlavní stránce"/></include>'
     for n in range(1, ROWS + 1):
         items += f"""
 				<include content="MKSettingsButton">
@@ -582,7 +585,7 @@ def settings_xml():
 					<param name="onclick" value="RunScript({SCRIPT},addrow)"/>
 					<param name="visible" value="String.IsEmpty(Skin.String(mk.row{ROWS}.path))"/>
 				</include>"""
-    items += '\n\t\t\t\t<include content="MKSettingsHeader"><param name="label" value="Vyhledávání"/></include>'
+    items += '\n\t\t\t\t<include content="MKSettingsHeader"><param name="id" value="391"/><param name="label" value="Vyhledávání"/></include>'
     for n in range(1, SEARCHES + 1):
         items += f"""
 				<include content="MKSettingsButton">
@@ -600,7 +603,7 @@ def settings_xml():
 					<param name="onclick" value="RunScript({SCRIPT},addsearch)"/>
 					<param name="visible" value="String.IsEmpty(Skin.String(mk.search{SEARCHES}.path))"/>
 				</include>"""
-    items += '\n\t\t\t\t<include content="MKSettingsHeader"><param name="label" value="Doplňky"/></include>'
+    items += '\n\t\t\t\t<include content="MKSettingsHeader"><param name="id" value="591"/><param name="label" value="Doplňky"/></include>'
     extra = [
         (601, "Nastavení Nokturna", "", "Addon.OpenSettings(plugin.video.nokturno)", "System.HasAddon(plugin.video.nokturno)"),
         (602, "Otevřít Nokturno", "celé menu doplňku", "ActivateWindow(Videos,plugin://plugin.video.nokturno/,return)",
@@ -617,7 +620,7 @@ def settings_xml():
 					<param name="onclick" value="{esc(click)}"/>
 					<param name="visible" value="{visible}"/>
 				</include>"""
-    items += '\n\t\t\t\t<include content="MKSettingsHeader"><param name="label" value="Ostatní"/></include>'
+    items += '\n\t\t\t\t<include content="MKSettingsHeader"><param name="id" value="691"/><param name="label" value="Ostatní"/></include>'
     other = [
         (701, "Nastavení Kodi", "", "ActivateWindow(Settings)"),
         (702, "Správce souborů", "", "ActivateWindow(FileManager)"),
@@ -661,7 +664,7 @@ def settings_xml():
 			<left>1270</left><top>200</top><width>560</width><height>760</height>
 			<font>font27</font>
 			<textcolor>FFB3B3B3</textcolor>
-			<label>[B][COLOR FFFFFFFF]Jak to funguje[/COLOR][/B][CR][CR]Každá řada na hlavní stránce je složka z některého doplňku. Klikem na řadu ji přejmenuješ, posuneš nebo odebereš.[CR][CR][B]Přidat řadu[/B] nabídne výchozí řady Nokturna, nebo tě provede složkami jakéhokoli video doplňku.[CR][CR]Typ řady určuje, jestli se ukáže v záložce Filmy, Seriály, nebo v obou.[CR][CR]Přehrávání vždy obstarává doplněk sám, takže Pokračovat ve sledování a Home Assistant fungují jako dřív.</label>
+			<label>[B][COLOR FFFFFFFF]Jak to funguje[/COLOR][/B][CR][CR]Každá řada na hlavní stránce je složka z některého doplňku. Klikem na řadu ji přejmenuješ, posuneš nebo odebereš.[CR][CR][B]Přidat řadu[/B] nabídne výchozí řady Nokturna, nebo tě provede složkami jakéhokoli video doplňku.[CR][CR]Typ řady určuje záložku: Filmy, nebo Seriály. Řady „Filmy i seriály“ (třeba Pokračovat ve sledování) jsou jen na stránce Domů.[CR][CR]Přehrávání vždy obstarává doplněk sám, takže Pokračovat ve sledování a Home Assistant fungují jako dřív.</label>
 		</control>
 	</controls>
 </window>
@@ -690,7 +693,12 @@ def variables_xml():
         vals = "".join(f'\n\t\t<value condition="String.IsEqual(Skin.String(mk.row{n}.type),{k})">{v}</value>'
                        for k, v in TYPE_LABELS.items())
         out += f'\t<variable name="MKRowType{n}">{vals}\n\t</variable>\n'
-    out += """	<variable name="MKSearchHint">
+    out += """	<variable name="MKEmptyTitle">
+		<value condition="String.IsEqual(Window(home).Property(mk.tab),movie)">Ve Filmech zatím nic není</value>
+		<value condition="String.IsEqual(Window(home).Property(mk.tab),series)">V Seriálech zatím nic není</value>
+		<value>Vítej v Mém kině</value>
+	</variable>
+	<variable name="MKSearchHint">
 		<value condition="String.IsEmpty(Window(home).Property(mk.querylabel))">Hledat film nebo seriál…</value>
 	</variable>
 """
