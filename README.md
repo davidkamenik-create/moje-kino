@@ -5,7 +5,7 @@ Domovská obrazovka ukazuje jen řady filmů a seriálů z doplňků, jedno glob
 
 ## Stažení
 
-Nejnovější ZIP je v sekci [Releases](../../releases/latest).
+Přímý odkaz na ZIP: https://github.com/davidkamenik-create/moje-kino/raw/main/skin.mojekino-1.0.0.zip
 
 ## Instalace
 
