@@ -173,11 +173,15 @@ def browse(addon_id, addon_name):
 # ------------------------------------------------------------------ akce
 
 def act_init():
+    """Výchozí řady při prvním spuštění. Dokud žádný známý doplněk (Nokturno) není
+    nainstalovaný, nic se neuloží a zkusí se to při dalším otevření hlavní stránky znovu."""
     if get("mk.init"):
         return
-    for addon_id in PROVIDERS:
-        apply_preset(addon_id, quiet=True)
-    xbmc.executebuiltin("Skin.SetString(mk.init,1)", True)
+    added = sum(apply_preset(addon_id, quiet=True) for addon_id in PROVIDERS)
+    if added or read("row"):
+        xbmc.executebuiltin("Skin.SetString(mk.init,1)", True)
+    else:
+        xbmc.executebuiltin("SetFocus(9001)")
 
 
 def act_addrow():

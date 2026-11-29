@@ -30,7 +30,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 ADDON_ID = "skin.mojekino"
 NAME = "Moje kino"
 GUI_VERSION = "5.17.0"   # Kodi 21 Omega
@@ -461,7 +461,7 @@ def home_xml():
 <window>
 	<defaultcontrol always="true">5000</defaultcontrol>
 	<onload condition="String.IsEmpty(Skin.String(mk.init))">RunScript({SCRIPT},init)</onload>
-	<onload condition="String.IsEmpty(Skin.String(mk.row1.path)) + !String.IsEmpty(Skin.String(mk.init))">SetFocus(9001)</onload>
+	<onload condition="String.IsEmpty(Skin.String(mk.row1.path))">SetFocus(9001)</onload>
 	<backgroundcolor>FF000000</backgroundcolor>
 	<controls>
 		{hero("MKH", any_rows, ids)}
@@ -488,7 +488,7 @@ def home_xml():
 				<left>90</left><top>410</top><width>1200</width><height>200</height>
 				<font>font27</font>
 				<textcolor>FFB3B3B3</textcolor>
-				<label>Zatím tu nejsou žádné řady. Otevři nahoře [B]Nastavení[/B] a přidej řady z doplňků (např. Nokturno). Typ řady (Filmy, Seriály) určuje, ve které záložce se ukáže.</label>
+				<label>$VAR[MKEmptyText]</label>
 			</control>
 		</control>
 		<include>MKTopBar</include>
@@ -681,6 +681,19 @@ NAV = [
 ]
 
 
+_FOCUSABLE = [9001 + i for i in range(6)] + [5000 + n for n in range(1, ROWS + 1)]
+# Pojistka: když na hlavní stránce nemá fokus žádný ovládací prvek (žádné řady, řady se
+# nenačetly…), ovladač by nikam nevedl. Timer pak vrátí fokus na horní lištu.
+TIMER = f"""    <timer>
+        <name>mk_focusfix</name>
+        <description>Moje kino: vrátí fokus na horní lištu, když na hlavní stránce nic nemá fokus</description>
+        <start reset="true">Window.IsActive(home) + !System.HasActiveModalDialog + !System.HasVisibleModalDialog + !Window.IsVisible(contextmenu) + {" + ".join(f"!Control.HasFocus({i})" for i in _FOCUSABLE)}</start>
+        <stop>Integer.IsGreaterOrEqual(Skin.TimerElapsedSecs(mk_focusfix),1)</stop>
+        <onstop condition="Window.IsActive(home) + !System.HasActiveModalDialog + !System.HasVisibleModalDialog">SetFocus(9001)</onstop>
+    </timer>
+"""
+
+
 def variables_xml():
     out = ""
     for nid, label, _click, active in NAV:
@@ -697,6 +710,10 @@ def variables_xml():
 		<value condition="String.IsEqual(Window(home).Property(mk.tab),movie)">Ve Filmech zatím nic není</value>
 		<value condition="String.IsEqual(Window(home).Property(mk.tab),series)">V Seriálech zatím nic není</value>
 		<value>Vítej v Mém kině</value>
+	</variable>
+	<variable name="MKEmptyText">
+		<value condition="!System.HasAddon(plugin.video.nokturno)">Zatím tu nejsou žádné řady, protože není nainstalovaný doplněk Nokturno. Na horní liště vyber [B]Nastavení[/B] → Instalovat doplněk. Po instalaci Nokturna se řady přidají samy při dalším otevření hlavní stránky.</value>
+		<value>Zatím tu nejsou žádné řady. Na horní liště vyber [B]Nastavení[/B] → Přidat řadu. Typ řady (Filmy, Seriály) určuje, ve které záložce se ukáže.</value>
 	</variable>
 	<variable name="MKSearchHint">
 		<value condition="String.IsEmpty(Window(home).Property(mk.querylabel))">Hledat film nebo seriál…</value>
@@ -751,6 +768,10 @@ def build(src, out_dir):
     s = s.replace('<include file="Includes_Home.xml" />',
                   '<include file="Includes_Home.xml" />\n\t<include file="Includes_MojeKino.xml" />', 1)
     inc.write_text(s, encoding="utf-8")
+    timers = xml / "Timers.xml"
+    s = timers.read_text(encoding="utf-8")
+    s = s.replace("</timers>", TIMER + "</timers>")
+    timers.write_text(s, encoding="utf-8")
     var_file = xml / "Variables.xml"
     s = var_file.read_text(encoding="utf-8")
     s = s.replace("</includes>", variables_xml() + "</includes>")
