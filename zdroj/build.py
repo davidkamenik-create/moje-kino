@@ -30,7 +30,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 ADDON_ID = "skin.mojekino"
 NAME = "Moje kino"
 GUI_VERSION = "5.17.0"   # Kodi 21 Omega
@@ -175,6 +175,10 @@ def hero_variables(prefix, ids):
                 parts = [p for p in (focus, _c(cond, i) if cond else None) if p]
                 attr = f' condition="{esc(" + ".join(parts))}"' if parts else ""
                 vals += f"\n\t\t<value{attr}>{esc(_c(value, i))}</value>"
+            if focus and all(cond for cond, _ in rules):
+                # řada s fokusem nemá hodnotu (např. film nemá číslo dílu) → prázdno,
+                # ne záložní hodnota z první řady
+                vals += f'\n\t\t<value condition="{focus}"></value>'
         out += f'\t<variable name="{prefix}{name}">{vals}\n\t</variable>\n'
     return out
 
