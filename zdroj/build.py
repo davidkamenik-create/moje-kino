@@ -30,7 +30,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 ADDON_ID = "skin.mojekino"
 NAME = "Moje kino"
 GUI_VERSION = "5.17.0"   # Kodi 21 Omega
@@ -165,29 +165,39 @@ def _c(text, i):
     return text.replace("C.", f"Container({i}).")
 
 
+def _vis(i):
+    """Řada je vidět (skupina řady podle záložky a seznam s obsahem)."""
+    return f"Control.IsVisible({i + 100}) + Control.IsVisible({i})"
+
+
 def hero_variables(prefix, ids):
-    """Proměnné pro velký náhled: vždy z řady, která má fokus (jinak z první řady)."""
+    """Proměnné pro velký náhled: z řady, která má fokus; bez fokusu v řadách (horní lišta)
+    z první řady, která je v aktuální záložce vidět."""
     out = ""
+    branches = [(i, f"Control.HasFocus({i})") for i in ids] + [(i, _vis(i)) for i in ids]
     for name, rules in HERO_VARS.items():
         vals = ""
-        for i, focus in [(i, f"Control.HasFocus({i})") for i in ids] + [(ids[0], None)]:
+        for i, gate in branches:
             for cond, value in rules:
-                parts = [p for p in (focus, _c(cond, i) if cond else None) if p]
-                attr = f' condition="{esc(" + ".join(parts))}"' if parts else ""
-                vals += f"\n\t\t<value{attr}>{esc(_c(value, i))}</value>"
-            if focus and all(cond for cond, _ in rules):
-                # řada s fokusem nemá hodnotu (např. film nemá číslo dílu) → prázdno,
-                # ne záložní hodnota z první řady
-                vals += f'\n\t\t<value condition="{focus}"></value>'
+                parts = [gate] + ([_c(cond, i)] if cond else [])
+                vals += f'\n\t\t<value condition="{esc(" + ".join(parts))}">{esc(_c(value, i))}</value>'
+            if all(cond for cond, _ in rules):
+                # vybraná řada hodnotu nemá (film nemá číslo dílu) → prázdno, ne hodnota z jiné řady
+                vals += f'\n\t\t<value condition="{esc(gate)}"></value>'
         out += f'\t<variable name="{prefix}{name}">{vals}\n\t</variable>\n'
     return out
 
 
 def has_logo(ids):
-    """Podmínka „vybraný titul má logo“ (proměnná se v podmínce použít nedá)."""
-    focus = " | ".join(f"[Control.HasFocus({i}) + !String.IsEmpty(Container({i}).ListItem.Art(clearlogo))]" for i in ids)
+    """Podmínka „titul v náhledu má logo“ (proměnná se v podmínce použít nedá)."""
+    logo = lambda i: f"!String.IsEmpty(Container({i}).ListItem.Art(clearlogo))"
+    focus = [f"[Control.HasFocus({i}) + {logo(i)}]" for i in ids]
     none = " + ".join(f"!Control.HasFocus({i})" for i in ids)
-    return f"{focus} | [{none} + !String.IsEmpty(Container({ids[0]}).ListItem.Art(clearlogo))]"
+    first = []
+    for k, i in enumerate(ids):
+        before = "".join(f" + ![{_vis(j)}]" for j in ids[:k])
+        first.append(f"[{none}{before} + {_vis(i)} + {logo(i)}]")
+    return " | ".join(focus + first)
 
 
 def hero(prefix, has_items, ids):
